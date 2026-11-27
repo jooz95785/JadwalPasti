@@ -1000,7 +1000,7 @@
     }
 
     function renderVoting() {
-      const container = document.getElementById('voting-list');
+      const container = document.getElementById('voting-list') || document.getElementById('voting-container');
       if (!container) return;
 
       const coursesList = Array.isArray(state.courses) && state.courses.length > 0
@@ -1011,19 +1011,32 @@
       if (changingCourses.length === 0) {
         container.innerHTML = `
           <div class="p-6 rounded-2xl border border-slate-200 bg-white text-center text-sm text-slate-500">
-            Belum ada mata kuliah yang sedang dibuka untuk voting pengganti.
+            Belum ada mata kuliah yang berstatus perubahan untuk divoting. Ajukan perubahan jadwal di mode Dosen terlebih dahulu.
           </div>
         `;
         return;
       }
 
       container.innerHTML = changingCourses.map(c => {
-        const slots = Array.isArray(c.candidateSlots) && c.candidateSlots.length > 0
-          ? c.candidateSlots
-          : ['Jum 13.00 – 14.40', 'Sab 09.00 – 10.40', 'Sen 15.00 – 16.40'];
+        const rawOptions = Array.isArray(c.options) && c.options.length > 0
+          ? c.options
+          : [
+              { slot: 'Jum 13.00 – 14.40', votes: 0 },
+              { slot: 'Sab 09.00 – 10.40', votes: 0 },
+              { slot: 'Sen 15.00 – 16.40', votes: 0 }
+            ];
 
-        const totalVotes = slots.reduce((sum, s) => sum + ((c.votes && c.votes[s]) || 0), 0);
-        const leadingSlot = [...slots].sort((a, b) => ((c.votes && c.votes[b]) || 0) - ((c.votes && c.votes[a]) || 0))[0];
+        const totalVotes = rawOptions.reduce((sum, opt) => sum + (opt.votes || 0), 0);
+        const selectedSlot =
+          (state.pendingVotes && state.pendingVotes[c.id]) ||
+          (state.userVotes && state.userVotes[c.id]) ||
+          rawOptions[0].slot;
+
+        if (!state.pendingVotes) state.pendingVotes = {};
+        if (!state.pendingVotes[c.id] && c.status === 'PERUBAHAN') {
+          state.pendingVotes[c.id] = selectedSlot;
+        }
+
         const isFinal = c.status === 'FINAL';
 
         return `
@@ -1043,14 +1056,16 @@
             </div>
 
             <div class="space-y-2">
-              ${slots.map(slot => {
-                const count = (c.votes && c.votes[slot]) || 0;
+              ${rawOptions.map(opt => {
+                const slot = opt.slot;
+                const count = opt.votes || 0;
                 const pct = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
-                const isWinner = isFinal && c.finalSlot === slot;
+                const isChecked = isFinal ? c.finalSlot === slot : selectedSlot === slot;
                 return `
-                  <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl border ${isWinner ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 bg-slate-50/70'} cursor-pointer">
+                  <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl border ${isChecked ? 'border-indigo-500 bg-indigo-50/60' : 'border-slate-200 bg-slate-50/70'} cursor-pointer">
                     <span class="flex items-center gap-2 text-xs font-medium text-slate-800">
-                      <input type="radio" name="vote-${c.id}" value="${slot}" ${isFinal ? 'disabled' : ''} ${slot === leadingSlot ? 'checked' : ''} class="accent-indigo-600">
+                      <input type="radio" name="vote-${c.id}" value="${slot}" ${isFinal ? 'disabled' : ''} ${isChecked ? 'checked' : ''}
+                        onchange="state.pendingVotes['${c.id}'] = this.value; renderVoting();" class="accent-indigo-600">
                       <span>${slot}</span>
                     </span>
                     <span class="text-xs font-bold text-slate-700">${count} suara (${pct}%)</span>
