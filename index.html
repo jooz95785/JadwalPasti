@@ -1019,6 +1019,20 @@
       showToast('Perubahan jadwal dikirim dan voting dibuka.');
     }
 
+    function dedupeOptionsList(optionsArr) {
+      if (!Array.isArray(optionsArr)) return [];
+      const seen = new Set();
+      const cleaned = [];
+      for (const opt of optionsArr) {
+        if (!opt || !opt.slot) continue;
+        if (!seen.has(opt.slot)) {
+          seen.add(opt.slot);
+          cleaned.push({ slot: opt.slot, votes: Number(opt.votes) || 0 });
+        }
+      }
+      return cleaned;
+    }
+    
     function renderVoting() {
       const container = document.getElementById('voting-list') || document.getElementById('voting-container');
       if (!container) return;
@@ -1041,30 +1055,24 @@
         state.pendingVotes = {};
       }
 
+      const fallbackOptions = [
+        { slot: 'Jum 13.00 – 14.40', votes: 0 },
+        { slot: 'Sab 09.00 – 10.40', votes: 0 },
+        { slot: 'Sen 15.00 – 16.40', votes: 0 }
+      ];
+
       container.innerHTML = changingCourses.map(c => {
         const rawOptions = Array.isArray(c.options) && c.options.length > 0
           ? c.options
-          : [
-              { slot: 'Jum 13.00 – 14.40', votes: 0 },
-              { slot: 'Sab 09.00 – 10.40', votes: 0 },
-              { slot: 'Sen 15.00 – 16.40', votes: 0 }
-            ];
+          : fallbackOptions;
+        const uniqueOptions = dedupeOptionsList(rawOptions);
+        const safeOptions = uniqueOptions.length > 0 ? uniqueOptions : fallbackOptions;
 
-        // Hilangkan opsi slot duplikat jika ada
-        const uniqueOptions = [];
-        const seenSlots = new Set();
-        for (const opt of rawOptions) {
-          if (opt && opt.slot && !seenSlots.has(opt.slot)) {
-            seenSlots.add(opt.slot);
-            uniqueOptions.push({ slot: opt.slot, votes: opt.votes || 0 });
-          }
-        }
-
-        const totalVotes = uniqueOptions.reduce((sum, opt) => sum + opt.votes, 0);
+        const totalVotes = safeOptions.reduce((sum, opt) => sum + opt.votes, 0);
         const selectedSlot =
           state.pendingVotes[c.id] ||
           (state.userVotes && state.userVotes[c.id]) ||
-          uniqueOptions[0].slot;
+          safeOptions[0].slot;
 
         if (c.status === 'PERUBAHAN') {
           state.pendingVotes[c.id] = selectedSlot;
@@ -1089,7 +1097,7 @@
             </div>
 
             <div class="space-y-2">
-              ${uniqueOptions.map(opt => {
+              ${safeOptions.map(opt => {
                 const slot = opt.slot;
                 const count = opt.votes || 0;
                 const pct = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
