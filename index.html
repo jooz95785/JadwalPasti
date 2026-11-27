@@ -796,7 +796,7 @@
 
       state.userVotes[courseId] = selected;
       state.history.unshift({
-        time: 'Baru saja',
+        time: time: `Hari ini, ${formatRealtimeClock()}`,
         text: `Suara voting masuk untuk ${course.name}: ${selected}.`
       });
 
@@ -827,7 +827,7 @@
       });
 
       state.history.unshift({
-        time: 'Baru saja',
+        time: time: `Hari ini, ${formatRealtimeClock()}`,
         text: `${course.name} ditetapkan menjadi JADWAL FINAL (${winner.slot}).`
       });
 
@@ -907,7 +907,15 @@
       renderAll();
       showToast('Semua notifikasi ditandai dibaca.');
     }
-
+    
+    function formatRealtimeClock(date = new Date()) {
+      return date.toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+    }
+    
     function renderHistory() {
       const container = document.getElementById('history-list');
       if (!state.history || state.history.length === 0) {
