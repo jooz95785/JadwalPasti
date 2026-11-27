@@ -999,6 +999,83 @@
       showToast('Perubahan jadwal dikirim dan voting dibuka.');
     }
 
+    function renderVoting() {
+      const container = document.getElementById('voting-list');
+      if (!container) return;
+
+      const coursesList = Array.isArray(state.courses) && state.courses.length > 0
+        ? state.courses
+        : DEFAULT_SHARED_DATA.courses;
+
+      const changingCourses = coursesList.filter(c => c.status === 'PERUBAHAN' || c.status === 'FINAL');
+      if (changingCourses.length === 0) {
+        container.innerHTML = `
+          <div class="p-6 rounded-2xl border border-slate-200 bg-white text-center text-sm text-slate-500">
+            Belum ada mata kuliah yang sedang dibuka untuk voting pengganti.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = changingCourses.map(c => {
+        const slots = Array.isArray(c.candidateSlots) && c.candidateSlots.length > 0
+          ? c.candidateSlots
+          : ['Jum 13.00 – 14.40', 'Sab 09.00 – 10.40', 'Sen 15.00 – 16.40'];
+
+        const totalVotes = slots.reduce((sum, s) => sum + ((c.votes && c.votes[s]) || 0), 0);
+        const leadingSlot = [...slots].sort((a, b) => ((c.votes && c.votes[b]) || 0) - ((c.votes && c.votes[a]) || 0))[0];
+        const isFinal = c.status === 'FINAL';
+
+        return `
+          <div class="p-4 sm:p-5 rounded-2xl border ${isFinal ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200 bg-white'} space-y-3">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${isFinal ? 'bg-emerald-600 text-white' : 'bg-orange-500 text-white'} uppercase">
+                    ${isFinal ? 'JADWAL FINAL' : 'VOTING AKTIF'}
+                  </span>
+                  ${c.urgent ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-600 text-white uppercase">MENDESAK (&lt; H-1)</span>' : ''}
+                </div>
+                <h3 class="font-bold text-slate-900">${c.name}</h3>
+                <p class="text-xs text-slate-500">Slot awal: ${c.originalSlot} • Total suara: ${totalVotes}</p>
+              </div>
+              ${isFinal ? `<span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-3 py-1 rounded-xl">Final: ${c.finalSlot}</span>` : ''}
+            </div>
+
+            <div class="space-y-2">
+              ${slots.map(slot => {
+                const count = (c.votes && c.votes[slot]) || 0;
+                const pct = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
+                const isWinner = isFinal && c.finalSlot === slot;
+                return `
+                  <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl border ${isWinner ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 bg-slate-50/70'} cursor-pointer">
+                    <span class="flex items-center gap-2 text-xs font-medium text-slate-800">
+                      <input type="radio" name="vote-${c.id}" value="${slot}" ${isFinal ? 'disabled' : ''} ${slot === leadingSlot ? 'checked' : ''} class="accent-indigo-600">
+                      <span>${slot}</span>
+                    </span>
+                    <span class="text-xs font-bold text-slate-700">${count} suara (${pct}%)</span>
+                  </label>
+                `;
+              }).join('')}
+            </div>
+
+            ${!isFinal ? `
+              <div class="flex flex-col sm:flex-row gap-2 pt-1">
+                <button type="button" onclick="submitCourseVote('${c.id}')"
+                  class="flex-1 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+                  Kirim Suara
+                </button>
+                <button type="button" onclick="finalizeCourseSchedule('${c.id}')"
+                  class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+                  Tetapkan Slot Terbanyak Jadi Final
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+    
     function renderAll() {
       renderPersonaCard();
       renderScheduleList();
