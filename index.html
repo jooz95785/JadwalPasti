@@ -150,7 +150,7 @@
           <div class="flex items-center justify-between gap-2">
             <div>
               <h2 class="text-base sm:text-lg font-bold text-slate-900">Jadwal Minggu Ini</h2>
-              <p class="text-xs text-slate-500">Sem. 3 PTI • 24 Mahasiswa</p>
+              <p class="text-xs text-slate-500">Sem. 3 PTI • 20 Mahasiswa</p>
             </div>
             <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 shrink-0">
               Minggu ke-6
@@ -313,7 +313,7 @@
     ];
 
     const DEFAULT_SHARED_DATA = {
-      totalStudents: 24,
+      totalStudents: 20,
       courses: [
         {
           id: 'pweb',
@@ -417,7 +417,7 @@
         if (savedShared) {
           const parsed = JSON.parse(savedShared);
           if (parsed && Array.isArray(parsed.courses)) {
-            state.totalStudents = parsed.totalStudents ?? 24;
+            state.totalStudents = parsed.totalStudents ?? 20;
             state.courses = parsed.courses;
             state.notifications = parsed.notifications || [];
             state.history = parsed.history || [];
@@ -486,7 +486,7 @@
       }
 
       if (data && data.payload && Array.isArray(data.payload.courses)) {
-        state.totalStudents = data.payload.totalStudents ?? 24;
+        state.totalStudents = data.payload.totalStudents ?? 20;
         state.courses = data.payload.courses;
         state.notifications = data.payload.notifications || [];
         state.history = data.payload.history || [];
@@ -512,7 +512,7 @@
           (payload) => {
             const newPayload = payload.new && payload.new.payload;
             if (newPayload && Array.isArray(newPayload.courses)) {
-              state.totalStudents = newPayload.totalStudents ?? 24;
+              state.totalStudents = newPayload.totalStudents ?? 20;
               state.courses = newPayload.courses;
               state.notifications = newPayload.notifications || [];
               state.history = newPayload.history || [];
