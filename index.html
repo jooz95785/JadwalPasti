@@ -645,7 +645,13 @@
 
     function renderScheduleList() {
       const container = document.getElementById('schedule-list');
-      container.innerHTML = state.courses.map(c => {
+      if (!container) return;
+
+      const coursesToRender = Array.isArray(state.courses) && state.courses.length > 0
+        ? state.courses
+        : DEFAULT_SHARED_DATA.courses;
+
+      container.innerHTML = coursesToRender.map(c => {
         if (c.status === 'PERUBAHAN') {
           return `
             <div class="p-4 rounded-2xl border-2 border-orange-400 bg-orange-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -676,7 +682,7 @@
               </div>
               <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
                 <button type="button"
-                  onclick="downloadFinalScheduleICS(getSingleCourseFinalEvent(state.courses.find(x => x.id === '${c.id}')))"
+                  onclick="downloadFinalScheduleICS(getSingleCourseFinalEvent((state.courses && state.courses.length ? state.courses : DEFAULT_SHARED_DATA.courses).find(x => x.id === '${c.id}')))"
                   class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold shadow-sm transition">
                   Unduh .ics
                 </button>
@@ -703,70 +709,6 @@
             </div>
           `;
         }
-      }).join('');
-    }
-
-    function renderVoting() {
-      const container = document.getElementById('voting-container');
-      const activeCourses = state.courses.filter(c => c.status === 'PERUBAHAN');
-
-      if (activeCourses.length === 0) {
-        container.innerHTML = `
-          <div class="text-center py-8 space-y-2">
-            <p class="font-bold text-slate-800">Tidak ada voting aktif saat ini</p>
-            <p class="text-xs text-slate-500">Semua jadwal berjalan normal atau sudah berstatus JADWAL FINAL.</p>
-          </div>
-        `;
-        return;
-      }
-
-      container.innerHTML = activeCourses.map(c => {
-        const chosenSlot = state.pendingVotes[c.id] || state.userVotes[c.id] || '';
-        const totalVotes = c.options.reduce((sum, opt) => sum + (opt.votes || 0), 0);
-
-        return `
-          <div class="space-y-4">
-            <div class="border-b border-slate-100 pb-3">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-orange-500 text-white uppercase">VOTING AKTIF</span>
-                ${c.urgent ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-600 text-white uppercase">MENDESAK</span>' : ''}
-              </div>
-              <h2 class="text-lg font-bold text-slate-900 mt-1.5">${c.name}</h2>
-              <p class="text-xs text-slate-500 mt-0.5">Jadwal awal: ${c.originalSlot} • Batas waktu: ${c.votingDeadline || '24 jam'}</p>
-              <p class="text-xs text-slate-600 mt-1">Alasan: "${c.reason}"</p>
-            </div>
-
-            <div class="space-y-2.5">
-              ${c.options.map(opt => {
-                const isSelected = chosenSlot === opt.slot;
-                const pct = totalVotes > 0 ? Math.round(((opt.votes || 0) / totalVotes) * 100) : 0;
-                return `
-                  <label onclick="selectVoteOption('${c.id}', '${opt.slot}')"
-                    class="block p-3.5 rounded-xl border cursor-pointer transition ${isSelected ? 'border-blue-600 bg-blue-50/70' : 'border-slate-200 hover:border-slate-300 bg-white'}">
-                    <div class="flex items-center justify-between gap-2 text-xs font-bold text-slate-800">
-                      <span>${opt.slot}</span>
-                      <span>${opt.votes || 0} suara (${pct}%)</span>
-                    </div>
-                    <div class="w-full h-2 rounded-full bg-slate-100 mt-2 overflow-hidden">
-                      <div class="h-full bg-blue-600 rounded-full transition-all" style="width: ${pct}%"></div>
-                    </div>
-                  </label>
-                `;
-              }).join('')}
-            </div>
-
-            <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
-              <button type="button" onclick="submitCourseVote('${c.id}')"
-                class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition">
-                Kirim Suara Voting
-              </button>
-              <button type="button" onclick="finalizeCourseSchedule('${c.id}')"
-                class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
-                Tetapkan Slot Terbanyak Jadi Final
-              </button>
-            </div>
-          </div>
-        `;
       }).join('');
     }
 
@@ -957,6 +899,7 @@
           `<option value="${s.id}" ${s.id === defaults[idx] ? 'selected' : ''}>${s.label}</option>`
         ).join('');
       });
+      validateDosenForm();
     }
 
     function validateDosenForm() {
@@ -968,18 +911,51 @@
 
       warning.classList.toggle('hidden', timing !== 'mendesak');
 
-      const courseObj = state.courses.find(c => c.name === courseName);
+      const coursesList = Array.isArray(state.courses) && state.courses.length > 0
+        ? state.courses
+        : DEFAULT_SHARED_DATA.courses;
+      const courseObj = coursesList.find(c => c.name === courseName);
       const excludeId = courseObj ? courseObj.id : null;
-      const chosenSlots = ['slot-1', 'slot-2', 'slot-3'].map(id => document.getElementById(id)?.value).filter(Boolean);
+
+      // Nonaktifkan opsi slot yang bentrok pada setiap dropdown slot pengganti
+      document.querySelectorAll('.slot-select').forEach(sel => {
+        const currentVal = sel.value;
+        Array.from(sel.options).forEach(opt => {
+          const clashWith = getConflictCourseName(opt.value, excludeId);
+          const baseLabel = opt.value;
+          if (clashWith) {
+            opt.disabled = true;
+            opt.textContent = `${baseLabel} (Bentrok: ${clashWith})`;
+          } else {
+            opt.disabled = false;
+            opt.textContent = baseLabel;
+          }
+        });
+
+        // Jika pilihan yang sedang aktif ternyata bentrok, pindah ke opsi pertama yang aktif
+        const selectedOpt = sel.options[sel.selectedIndex];
+        if (!selectedOpt || selectedOpt.disabled) {
+          const firstEnabled = Array.from(sel.options).find(o => !o.disabled);
+          if (firstEnabled) {
+            sel.value = firstEnabled.value;
+          } else if (currentVal) {
+            sel.value = currentVal;
+          }
+        }
+      });
+
+      const chosenSlots = ['slot-1', 'slot-2', 'slot-3']
+        .map(id => document.getElementById(id)?.value)
+        .filter(Boolean);
 
       const conflicts = chosenSlots
         .map(slot => ({ slot, clashWith: getConflictCourseName(slot, excludeId) }))
         .filter(item => item.clashWith);
 
       if (conflicts.length > 0) {
-        box.innerHTML = `<strong class="text-red-700">Potensi Bentrok Terdeteksi:</strong> ${conflicts.map(c => `${c.slot} bentrok dengan ${c.clashWith}`).join('; ')}.`;
+        box.innerHTML = `<strong class="text-red-700">Slot Bentrok Dinonaktifkan:</strong> ${conflicts.map(c => `${c.slot} bentrok dengan ${c.clashWith}`).join('; ')}.`;
       } else {
-        box.innerHTML = `<strong class="text-emerald-700">Slot Aman:</strong> Tidak ada bentrok dengan jadwal kelas lain.`;
+        box.innerHTML = `<strong class="text-emerald-700">Slot Aman:</strong> Slot yang bentrok otomatis dinonaktifkan; slot terpilih bebas bentrok.`;
       }
     }
 
