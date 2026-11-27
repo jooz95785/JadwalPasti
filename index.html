@@ -312,6 +312,13 @@
       { id: 'Sel 13.00 – 14.40', label: 'Sel 13.00 – 14.40' }
     ];
 
+    function formatRealtimeClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+    
     const DEFAULT_SHARED_DATA = {
       totalStudents: 20,
       courses: [
@@ -365,7 +372,7 @@
           id: 1,
           title: 'Perubahan Jadwal: Pemrograman Web',
           body: 'Jadwal Kam 08.00 dipindahkan. Silakan pilih salah satu dari 3 slot pengganti sebelum voting ditutup dalam 24 jam.',
-          time: 'Baru saja',
+          time: `Hari ini, ${formatRealtimeClock()}`,
           tag: 'PERUBAHAN',
           read: false,
           courseId: 'pweb'
@@ -373,7 +380,7 @@
       ],
       history: [
         {
-          time: 'Hari ini, 09:15',
+          time: `Hari ini, ${formatRealtimeClock()}`,
           text: 'Pemrograman Web mengajukan perubahan jadwal (≥ H-1).'
         }
       ]
@@ -762,7 +769,7 @@
         id: Date.now(),
         title: `Jadwal Final: ${course.name}`,
         body: `Slot ${winner.slot} ditetapkan sebagai jadwal pengganti resmi.`,
-        time: 'Baru saja',
+        time: `Hari ini, ${formatRealtimeClock()}`,
         tag: 'FINAL',
         read: false,
         courseId: course.id
@@ -848,14 +855,6 @@
       await persistSharedState();
       renderAll();
       showToast('Semua notifikasi ditandai dibaca.');
-    }
-    
-    function formatRealtimeClock(date = new Date()) {
-      return date.toLocaleTimeString('id-ID', {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit'
-      });
     }
 
     function normalizeHistoryList(historyArr) {
@@ -1001,14 +1000,14 @@
         id: Date.now(),
         title: `Perubahan Jadwal: ${targetCourse.name}${targetCourse.urgent ? ' [MENDESAK]' : ''}`,
         body: `Alasan: ${reason}. Silakan voting salah satu slot pengganti.`,
-        time: 'Baru saja',
+        time: `Hari ini, ${formatRealtimeClock()}`,
         tag: targetCourse.urgent ? 'MENDESAK' : 'PERUBAHAN',
         read: false,
         courseId: targetCourse.id
       });
 
       state.history.unshift({
-        time: 'Baru saja',
+        time: `Hari ini, ${formatRealtimeClock()}`,
         text: `Dosen mengajukan perubahan ${targetCourse.name} (${targetCourse.urgent ? '< H-1 Mendesak' : '≥ H-1'}).`
       });
 
