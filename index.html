@@ -674,10 +674,17 @@
                 <h3 class="font-bold text-slate-900">${c.name}</h3>
                 <p class="text-xs text-emerald-800 font-semibold mt-0.5">${c.finalSlot} (Pengganti resmi)</p>
               </div>
-              <button onclick="switchTab('final')"
-                class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
-                Lihat Detail
-              </button>
+              <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                <button type="button"
+                  onclick="downloadFinalScheduleICS(getSingleCourseFinalEvent(state.courses.find(x => x.id === '${c.id}')))"
+                  class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold shadow-sm transition">
+                  Unduh .ics
+                </button>
+                <button onclick="switchTab('final')"
+                  class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                  Lihat Detail
+                </button>
+              </div>
             </div>
           `;
         } else {
@@ -1060,6 +1067,75 @@
     initDosenSelects();
     renderAll();
     loadSharedState(false).then(() => subscribeRealtime());
+
+    function formatICSDate(dateObj) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return (
+    dateObj.getFullYear().toString() +
+    pad(dateObj.getMonth() + 1) +
+    pad(dateObj.getDate()) +
+    'T' +
+    pad(dateObj.getHours()) +
+    pad(dateObj.getMinutes()) +
+    pad(dateObj.getSeconds())
+  );
+}
+
+function escapeICSText(text = '') {
+  return String(text)
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\n/g, '\\n');
+}
+
+function generateICS(events) {
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//JadwalPasti//Final Schedule//ID',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH'
+  ];
+
+  events.forEach((ev, idx) => {
+    const uid = `${Date.now()}-${idx}@jadwalpasti.local`;
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:${uid}`,
+      `DTSTAMP:${formatICSDate(new Date())}`,
+      `DTSTART:${formatICSDate(new Date(ev.start))}`,
+      `DTEND:${formatICSDate(new Date(ev.end))}`,
+      `SUMMARY:${escapeICSText(ev.title)}`,
+      `LOCATION:${escapeICSText(ev.location || '')}`,
+      `DESCRIPTION:${escapeICSText(ev.description || '')}`,
+      'END:VEVENT'
+    );
+  });
+
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n');
+}
+
+function downloadFinalScheduleICS(finalEvents) {
+  if (!Array.isArray(finalEvents) || finalEvents.length === 0) {
+    alert('Belum ada jadwal final untuk diunduh.');
+    return;
+  }
+
+  const icsData = generateICS(finalEvents);
+  const blob = new Blob([icsData], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'jadwal-final-jadwalpasti.ics';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
   </script>
 </body>
 </html>
