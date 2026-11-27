@@ -857,13 +857,33 @@
         second: '2-digit'
       });
     }
+
+    function normalizeHistoryList(historyArr) {
+      if (!Array.isArray(historyArr)) return [];
+      const seen = new Set();
+      const cleaned = [];
+      for (const item of historyArr) {
+        if (!item) continue;
+        const key = `${item.time || ''}__${item.text || ''}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          cleaned.push(item);
+        }
+      }
+      return cleaned.slice(0, 30);
+    }
     
     function renderHistory() {
       const container = document.getElementById('history-list');
-      if (!state.history || state.history.length === 0) {
+      if (!container) return;
+
+      state.history = normalizeHistoryList(state.history);
+
+      if (state.history.length === 0) {
         container.innerHTML = `<p class="text-slate-400">Belum ada riwayat perubahan.</p>`;
         return;
       }
+
       container.innerHTML = state.history.slice(0, 6).map(h => `
         <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
           <p class="text-slate-700">${h.text}</p>
@@ -1017,6 +1037,10 @@
         return;
       }
 
+      if (!state.pendingVotes || typeof state.pendingVotes !== 'object') {
+        state.pendingVotes = {};
+      }
+
       container.innerHTML = changingCourses.map(c => {
         const rawOptions = Array.isArray(c.options) && c.options.length > 0
           ? c.options
@@ -1026,14 +1050,23 @@
               { slot: 'Sen 15.00 – 16.40', votes: 0 }
             ];
 
-        const totalVotes = rawOptions.reduce((sum, opt) => sum + (opt.votes || 0), 0);
-        const selectedSlot =
-          (state.pendingVotes && state.pendingVotes[c.id]) ||
-          (state.userVotes && state.userVotes[c.id]) ||
-          rawOptions[0].slot;
+        // Hilangkan opsi slot duplikat jika ada
+        const uniqueOptions = [];
+        const seenSlots = new Set();
+        for (const opt of rawOptions) {
+          if (opt && opt.slot && !seenSlots.has(opt.slot)) {
+            seenSlots.add(opt.slot);
+            uniqueOptions.push({ slot: opt.slot, votes: opt.votes || 0 });
+          }
+        }
 
-        if (!state.pendingVotes) state.pendingVotes = {};
-        if (!state.pendingVotes[c.id] && c.status === 'PERUBAHAN') {
+        const totalVotes = uniqueOptions.reduce((sum, opt) => sum + opt.votes, 0);
+        const selectedSlot =
+          state.pendingVotes[c.id] ||
+          (state.userVotes && state.userVotes[c.id]) ||
+          uniqueOptions[0].slot;
+
+        if (c.status === 'PERUBAHAN') {
           state.pendingVotes[c.id] = selectedSlot;
         }
 
@@ -1056,7 +1089,7 @@
             </div>
 
             <div class="space-y-2">
-              ${rawOptions.map(opt => {
+              ${uniqueOptions.map(opt => {
                 const slot = opt.slot;
                 const count = opt.votes || 0;
                 const pct = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
