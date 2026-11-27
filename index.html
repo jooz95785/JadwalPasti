@@ -689,12 +689,17 @@
           `;
         } else {
           return `
-            <div class="p-3.5 sm:p-4 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+            <div class="p-4 rounded-2xl border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h3 class="font-bold text-slate-800 text-sm">${c.name}</h3>
-                <p class="text-xs text-slate-500 mt-0.5">${c.originalSlot}</p>
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 uppercase">NORMAL</span>
+                </div>
+                <h3 class="font-bold text-slate-900">${c.name}</h3>
+                <p class="text-xs text-slate-600 mt-0.5">${c.originalSlot} • ${c.lecturer}</p>
               </div>
-              <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-200/80 text-slate-600 shrink-0">Normal</span>
+              <span class="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl self-start sm:self-center">
+                Terjadwal
+              </span>
             </div>
           `;
         }
@@ -703,184 +708,311 @@
 
     function renderVoting() {
       const container = document.getElementById('voting-container');
-      const activeChanges = state.courses.filter(c => c.status === 'PERUBAHAN');
+      const activeCourses = state.courses.filter(c => c.status === 'PERUBAHAN');
 
-      if (activeChanges.length === 0) {
+      if (activeCourses.length === 0) {
         container.innerHTML = `
           <div class="text-center py-8 space-y-2">
-            <div class="w-12 h-12 mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-xl font-bold">✓</div>
-            <h3 class="font-bold text-slate-900">Tidak ada voting aktif</h3>
-            <p class="text-xs text-slate-500">Coba ajukan perubahan jadwal lewat mode <strong>Dosen</strong> di kanan atas.</p>
+            <p class="font-bold text-slate-800">Tidak ada voting aktif saat ini</p>
+            <p class="text-xs text-slate-500">Semua jadwal berjalan normal atau sudah berstatus JADWAL FINAL.</p>
           </div>
         `;
         return;
       }
 
-      container.innerHTML = activeChanges.map(c => {
-        const currentUserVote = state.userVotes[c.id] || null;
-        const activeRadioValue = state.pendingVotes[c.id] ?? currentUserVote;
-
-        const optionsHtml = c.options.map(opt => {
-          const conflictCourse = getConflictCourseName(opt.slot, c.id);
-          const isConflicting = Boolean(conflictCourse);
-          const isSelected = activeRadioValue === opt.slot;
-
-          return `
-            <label class="block rounded-xl border-2 p-3.5 transition-all ${
-              isConflicting
-                ? 'border-red-200 bg-red-50/50 opacity-70 cursor-not-allowed'
-                : isSelected
-                  ? 'border-blue-600 bg-blue-50 cursor-pointer'
-                  : 'border-slate-200 hover:border-blue-300 cursor-pointer'
-            }">
-              <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-3">
-                  <input type="radio" name="vote-${c.id}" value="${opt.slot}"
-                    ${isConflicting ? 'disabled' : ''}
-                    ${isSelected ? 'checked' : ''}
-                    onchange="selectVote('${c.id}', '${opt.slot}')"
-                    class="w-4 h-4 text-blue-600" />
-                  <div>
-                    <div class="font-bold text-sm ${isConflicting ? 'line-through text-slate-500' : 'text-slate-900'}">${opt.slot}</div>
-                    ${isConflicting ? `<div class="text-[11px] font-semibold text-red-600">Bentrok: ${conflictCourse}</div>` : ''}
-                  </div>
-                </div>
-                <span class="text-xs font-semibold shrink-0 ${isSelected ? 'text-blue-700' : 'text-slate-500'}">${opt.votes} suara</span>
-              </div>
-            </label>
-          `;
-        }).join('');
+      container.innerHTML = activeCourses.map(c => {
+        const chosenSlot = state.pendingVotes[c.id] || state.userVotes[c.id] || '';
+        const totalVotes = c.options.reduce((sum, opt) => sum + (opt.votes || 0), 0);
 
         return `
-          <div class="space-y-3.5">
-            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-              <div>
-                <div class="flex flex-wrap items-center gap-2">
-                  <h2 class="text-base sm:text-lg font-bold text-slate-900">Pilih Jadwal Pengganti</h2>
-                  ${c.urgent ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-600 text-white">MENDESAK</span>' : ''}
-                </div>
-                <p class="text-xs text-slate-500 mt-0.5">${c.name} • Ditutup dalam ${c.votingDeadline}</p>
+          <div class="space-y-4">
+            <div class="border-b border-slate-100 pb-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-orange-500 text-white uppercase">VOTING AKTIF</span>
+                ${c.urgent ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-600 text-white uppercase">MENDESAK</span>' : ''}
               </div>
-              <button onclick="finalizeVoting('${c.id}')"
-                class="self-start text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-900 text-white">
-                Simulasikan Tutup Voting →
+              <h2 class="text-lg font-bold text-slate-900 mt-1.5">${c.name}</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Jadwal awal: ${c.originalSlot} • Batas waktu: ${c.votingDeadline || '24 jam'}</p>
+              <p class="text-xs text-slate-600 mt-1">Alasan: "${c.reason}"</p>
+            </div>
+
+            <div class="space-y-2.5">
+              ${c.options.map(opt => {
+                const isSelected = chosenSlot === opt.slot;
+                const pct = totalVotes > 0 ? Math.round(((opt.votes || 0) / totalVotes) * 100) : 0;
+                return `
+                  <label onclick="selectVoteOption('${c.id}', '${opt.slot}')"
+                    class="block p-3.5 rounded-xl border cursor-pointer transition ${isSelected ? 'border-blue-600 bg-blue-50/70' : 'border-slate-200 hover:border-slate-300 bg-white'}">
+                    <div class="flex items-center justify-between gap-2 text-xs font-bold text-slate-800">
+                      <span>${opt.slot}</span>
+                      <span>${opt.votes || 0} suara (${pct}%)</span>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-slate-100 mt-2 overflow-hidden">
+                      <div class="h-full bg-blue-600 rounded-full transition-all" style="width: ${pct}%"></div>
+                    </div>
+                  </label>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+              <button type="button" onclick="submitCourseVote('${c.id}')"
+                class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition">
+                Kirim Suara Voting
+              </button>
+              <button type="button" onclick="finalizeCourseSchedule('${c.id}')"
+                class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                Tetapkan Slot Terbanyak Jadi Final
               </button>
             </div>
-
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
-              <strong>Alasan:</strong> ${c.reason}
-            </div>
-
-            <div class="space-y-2.5">${optionsHtml}</div>
-
-            <button onclick="submitVote('${c.id}')"
-              class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-sm transition">
-              Kirim Pilihan
-            </button>
           </div>
         `;
-      }).join('<hr class="my-6 border-slate-200">');
+      }).join('');
+    }
+
+    function selectVoteOption(courseId, slot) {
+      state.pendingVotes[courseId] = slot;
+      renderVoting();
+    }
+
+    async function submitCourseVote(courseId) {
+      const course = state.courses.find(c => c.id === courseId);
+      const selected = state.pendingVotes[courseId] || state.userVotes[courseId];
+      if (!course || !selected) {
+        showToast('Pilih salah satu slot terlebih dahulu.', 'warn');
+        return;
+      }
+
+      const prevSlot = state.userVotes[courseId];
+      if (prevSlot && prevSlot !== selected) {
+        const prevOpt = course.options.find(o => o.slot === prevSlot);
+        if (prevOpt && prevOpt.votes > 0) prevOpt.votes -= 1;
+      }
+
+      if (prevSlot !== selected) {
+        const targetOpt = course.options.find(o => o.slot === selected);
+        if (targetOpt) targetOpt.votes = (targetOpt.votes || 0) + 1;
+      }
+
+      state.userVotes[courseId] = selected;
+      state.history.unshift({
+        time: 'Baru saja',
+        text: `Suara voting masuk untuk ${course.name}: ${selected}.`
+      });
+
+      await persistSharedState();
+      renderAll();
+      showToast(`Suara untuk ${selected} tersimpan.`);
+    }
+
+    async function finalizeCourseSchedule(courseId) {
+      const course = state.courses.find(c => c.id === courseId);
+      if (!course || !Array.isArray(course.options) || course.options.length === 0) return;
+
+      const sorted = [...course.options].sort((a, b) => (b.votes || 0) - (a.votes || 0));
+      const winner = sorted[0];
+
+      course.status = 'FINAL';
+      course.finalSlot = winner.slot;
+      course.addToCalendar = true;
+
+      state.notifications.unshift({
+        id: Date.now(),
+        title: `Jadwal Final: ${course.name}`,
+        body: `Slot ${winner.slot} ditetapkan sebagai jadwal pengganti resmi.`,
+        time: 'Baru saja',
+        tag: 'FINAL',
+        read: false,
+        courseId: course.id
+      });
+
+      state.history.unshift({
+        time: 'Baru saja',
+        text: `${course.name} ditetapkan menjadi JADWAL FINAL (${winner.slot}).`
+      });
+
+      await persistSharedState();
+      renderAll();
+      showToast(`Jadwal final ${course.name}: ${winner.slot}`);
     }
 
     function renderFinal() {
       const container = document.getElementById('final-container');
-      const finals = state.courses.filter(c => c.status === 'FINAL');
+      const finalCourses = state.courses.filter(c => c.status === 'FINAL');
 
-      if (finals.length === 0) {
+      if (finalCourses.length === 0) {
         container.innerHTML = `
-          <div class="text-center py-8 space-y-3">
-            <div class="w-12 h-12 mx-auto rounded-full bg-slate-100 text-slate-400 flex items-center justify-center text-xl">⏳</div>
-            <h3 class="font-bold text-slate-900 text-sm sm:text-base">Belum Ada Jadwal Final</h3>
-            <p class="text-xs text-slate-500 max-w-sm mx-auto">
-              Buka tab <strong>Voting</strong> lalu klik <em>"Simulasikan Tutup Voting"</em> untuk melihat hasil final.
-            </p>
-            <button onclick="switchTab('voting')" class="px-4 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold">
-              Buka Voting
-            </button>
+          <div class="text-center py-8 space-y-2">
+            <p class="font-bold text-slate-800">Belum ada jadwal final</p>
+            <p class="text-xs text-slate-500">Tetapkan pemenang voting pada tab Voting Pengganti untuk melihat ringkasan jadwal final.</p>
           </div>
         `;
         return;
       }
 
-      container.innerHTML = finals.map(c => {
-        const winningOpt = c.options.reduce((a, b) => (b.votes > a.votes ? b : a), c.options[0]);
-        return `
-          <div class="max-w-md mx-auto text-center space-y-4 py-2">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Jadwal Final</h2>
-            <div class="w-16 h-16 mx-auto rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg">
-              <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-              </svg>
-            </div>
+      container.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
-              <h3 class="text-xl font-extrabold text-slate-900">${c.name}</h3>
-              <p class="text-sm font-semibold text-emerald-700 mt-1">${c.finalSlot}</p>
-              <p class="text-xs text-slate-500 mt-1">Dipilih ${winningOpt ? winningOpt.votes : 0} dari ${state.totalStudents} mahasiswa</p>
+              <h2 class="text-lg font-bold text-slate-900">Konfirmasi & Pengingat Jadwal Final</h2>
+              <p class="text-xs text-slate-500">Unduh file kalender (.ics) untuk memasukkan jadwal ke aplikasi kalender.</p>
             </div>
-
-            <div class="space-y-2.5 text-left">
-              <div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                <span class="text-sm font-semibold text-slate-800">Tambah ke Kalender</span>
-                <button onclick="toggleSetting('${c.id}', 'addToCalendar')"
-                  class="w-12 h-6 rounded-full transition-colors p-0.5 ${c.addToCalendar ? 'bg-emerald-500' : 'bg-slate-300'}">
-                  <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${c.addToCalendar ? 'translate-x-6' : 'translate-x-0'}"></div>
-                </button>
-              </div>
-              <div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                <span class="text-sm font-semibold text-slate-800">Ingatkan H-1</span>
-                <button onclick="toggleSetting('${c.id}', 'remindH1')"
-                  class="w-12 h-6 rounded-full transition-colors p-0.5 ${c.remindH1 ? 'bg-emerald-500' : 'bg-slate-300'}">
-                  <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${c.remindH1 ? 'translate-x-6' : 'translate-x-0'}"></div>
-                </button>
-              </div>
-            </div>
+            <button type="button" onclick="downloadFinalScheduleICS(getAllFinalEvents())"
+              class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+              Unduh Semua (.ics)
+            </button>
           </div>
-        `;
-      }).join('<hr class="my-6 border-slate-200">');
+          <div class="space-y-3">
+            ${finalCourses.map(c => `
+              <div class="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white uppercase">FINAL</span>
+                  <h3 class="font-bold text-slate-900 mt-1">${c.name}</h3>
+                  <p class="text-xs text-emerald-800 font-semibold mt-0.5">${c.finalSlot} • ${c.lecturer}</p>
+                </div>
+                <button type="button"
+                  onclick="downloadFinalScheduleICS(getSingleCourseFinalEvent(state.courses.find(x => x.id === '${c.id}')))"
+                  class="px-4 py-2 rounded-xl bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold transition">
+                  Unduh .ics
+                </button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
     }
 
     function renderNotifications() {
-      const list = document.getElementById('notification-list');
-      list.innerHTML = state.notifications.map(n => `
-        <div class="p-3.5 rounded-xl border ${n.read ? 'border-slate-200 bg-white' : 'border-blue-200 bg-blue-50/60'} flex items-start justify-between gap-3">
-          <div class="space-y-1">
-            <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                n.tag === 'FINAL' ? 'bg-emerald-600 text-white' :
-                n.tag === 'MENDESAK' ? 'bg-purple-600 text-white' : 'bg-orange-500 text-white'
-              }">${n.tag}</span>
-              <span class="text-[11px] text-slate-400">${n.time}</span>
-            </div>
-            <h4 class="text-sm font-bold text-slate-900">${n.title}</h4>
-            <p class="text-xs text-slate-600">${n.body}</p>
+      const container = document.getElementById('notification-list');
+      if (!state.notifications || state.notifications.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-500 py-4 text-center">Belum ada notifikasi.</p>`;
+        return;
+      }
+
+      container.innerHTML = state.notifications.map(n => `
+        <div class="p-3.5 rounded-xl border ${n.read ? 'border-slate-200 bg-white' : 'border-blue-200 bg-blue-50/60'}">
+          <div class="flex items-center justify-between gap-2 text-[11px] text-slate-400 mb-1">
+            <span class="font-bold uppercase text-blue-700">${n.tag || 'INFO'}</span>
+            <span>${n.time || ''}</span>
           </div>
-          ${!n.read ? '<span class="w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0 mt-1.5"></span>' : ''}
+          <p class="text-xs font-bold text-slate-900">${n.title}</p>
+          <p class="text-xs text-slate-600 mt-0.5">${n.body}</p>
         </div>
       `).join('');
+    }
 
-      const unreadCount = state.notifications.filter(n => !n.read).length;
-      ['badge-notif-desktop', 'badge-notif-mobile'].forEach(id => {
-        const el = document.getElementById(id);
-        el.textContent = unreadCount;
-        el.classList.toggle('hidden', unreadCount === 0);
-      });
-
-      const votingCount = state.courses.filter(c => c.status === 'PERUBAHAN').length;
-      ['badge-voting-desktop', 'badge-voting-mobile'].forEach(id => {
-        const el = document.getElementById(id);
-        el.textContent = votingCount;
-        el.classList.toggle('hidden', votingCount === 0);
-      });
+    async function markAllRead() {
+      state.notifications.forEach(n => { n.read = true; });
+      await persistSharedState();
+      renderAll();
+      showToast('Semua notifikasi ditandai dibaca.');
     }
 
     function renderHistory() {
-      const list = document.getElementById('history-list');
-      list.innerHTML = state.history.map(h => `
-        <div class="border-l-2 border-blue-500 pl-3 py-0.5">
-          <div class="text-[10px] font-semibold text-slate-400">${h.time}</div>
-          <div class="text-slate-700">${h.text}</div>
+      const container = document.getElementById('history-list');
+      if (!state.history || state.history.length === 0) {
+        container.innerHTML = `<p class="text-slate-400">Belum ada riwayat perubahan.</p>`;
+        return;
+      }
+      container.innerHTML = state.history.slice(0, 6).map(h => `
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+          <p class="text-slate-700">${h.text}</p>
+          <span class="text-[10px] text-slate-400">${h.time}</span>
         </div>
       `).join('');
+    }
+
+    function updateBadges() {
+      const votingCount = state.courses.filter(c => c.status === 'PERUBAHAN').length;
+      const unreadCount = (state.notifications || []).filter(n => !n.read).length;
+
+      ['badge-voting-desktop', 'badge-voting-mobile'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = votingCount;
+        el.classList.toggle('hidden', votingCount === 0);
+      });
+
+      ['badge-notif-desktop', 'badge-notif-mobile'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = unreadCount;
+        el.classList.toggle('hidden', unreadCount === 0);
+      });
+    }
+
+    function populateSlotSelects() {
+      const selects = document.querySelectorAll('.slot-select');
+      const defaults = ['Jum 13.00 – 14.40', 'Sab 09.00 – 10.40', 'Sen 15.00 – 16.40'];
+      selects.forEach((sel, idx) => {
+        sel.innerHTML = ALL_POSSIBLE_SLOTS.map(s =>
+          `<option value="${s.id}" ${s.id === defaults[idx] ? 'selected' : ''}>${s.label}</option>`
+        ).join('');
+      });
+    }
+
+    function validateDosenForm() {
+      const courseName = document.getElementById('dosen-course')?.value;
+      const timing = document.getElementById('dosen-timing')?.value;
+      const warning = document.getElementById('urgent-warning');
+      const box = document.getElementById('dosen-validation-box');
+      if (!warning || !box) return;
+
+      warning.classList.toggle('hidden', timing !== 'mendesak');
+
+      const courseObj = state.courses.find(c => c.name === courseName);
+      const excludeId = courseObj ? courseObj.id : null;
+      const chosenSlots = ['slot-1', 'slot-2', 'slot-3'].map(id => document.getElementById(id)?.value).filter(Boolean);
+
+      const conflicts = chosenSlots
+        .map(slot => ({ slot, clashWith: getConflictCourseName(slot, excludeId) }))
+        .filter(item => item.clashWith);
+
+      if (conflicts.length > 0) {
+        box.innerHTML = `<strong class="text-red-700">Potensi Bentrok Terdeteksi:</strong> ${conflicts.map(c => `${c.slot} bentrok dengan ${c.clashWith}`).join('; ')}.`;
+      } else {
+        box.innerHTML = `<strong class="text-emerald-700">Slot Aman:</strong> Tidak ada bentrok dengan jadwal kelas lain.`;
+      }
+    }
+
+    async function submitDosenChange(event) {
+      event.preventDefault();
+      const courseName = document.getElementById('dosen-course').value;
+      const timing = document.getElementById('dosen-timing').value;
+      const reason = document.getElementById('dosen-reason').value.trim();
+      const slots = ['slot-1', 'slot-2', 'slot-3'].map(id => document.getElementById(id).value);
+
+      const targetCourse = state.courses.find(c => c.name === courseName);
+      if (!targetCourse) return;
+
+      const uniqueSlots = [...new Set(slots)];
+      targetCourse.status = 'PERUBAHAN';
+      targetCourse.urgent = timing === 'mendesak';
+      targetCourse.reason = reason;
+      targetCourse.votingDeadline = '24 jam';
+      targetCourse.finalSlot = null;
+      targetCourse.options = uniqueSlots.map(s => ({ slot: s, votes: 0 }));
+
+      state.notifications.unshift({
+        id: Date.now(),
+        title: `Perubahan Jadwal: ${targetCourse.name}${targetCourse.urgent ? ' [MENDESAK]' : ''}`,
+        body: `Alasan: ${reason}. Silakan voting salah satu slot pengganti.`,
+        time: 'Baru saja',
+        tag: targetCourse.urgent ? 'MENDESAK' : 'PERUBAHAN',
+        read: false,
+        courseId: targetCourse.id
+      });
+
+      state.history.unshift({
+        time: 'Baru saja',
+        text: `Dosen mengajukan perubahan ${targetCourse.name} (${targetCourse.urgent ? '< H-1 Mendesak' : '≥ H-1'}).`
+      });
+
+      document.getElementById('dosen-reason').value = '';
+      await persistSharedState();
+      switchRole('mahasiswa');
+      switchTab('voting');
+      showToast('Perubahan jadwal dikirim dan voting dibuka.');
     }
 
     function renderAll() {
@@ -890,252 +1022,109 @@
       renderFinal();
       renderNotifications();
       renderHistory();
+      updateBadges();
     }
 
-    function selectVote(courseId, slot) {
-      state.pendingVotes[courseId] = slot;
-      renderVoting();
+    function formatICSDate(date) {
+      const pad = (n) => String(n).padStart(2, '0');
+      return (
+        date.getFullYear() +
+        pad(date.getMonth() + 1) +
+        pad(date.getDate()) +
+        'T' +
+        pad(date.getHours()) +
+        pad(date.getMinutes()) +
+        pad(date.getSeconds())
+      );
     }
 
-    async function submitVote(courseId) {
-      const course = state.courses.find(c => c.id === courseId);
-      if (!course) return;
-
-      const prevVote = state.userVotes[courseId] || null;
-      const chosen = state.pendingVotes[courseId] ?? prevVote;
-
-      if (!chosen) {
-        showToast('Pilih salah satu slot terlebih dahulu.', 'warn');
-        return;
-      }
-
-      if (prevVote && prevVote !== chosen) {
-        const oldOpt = course.options.find(o => o.slot === prevVote);
-        if (oldOpt && oldOpt.votes > 0) oldOpt.votes--;
-      }
-
-      if (prevVote !== chosen) {
-        const newOpt = course.options.find(o => o.slot === chosen);
-        if (newOpt) newOpt.votes++;
-        state.userVotes[courseId] = chosen;
-      }
-
-      delete state.pendingVotes[courseId];
-      renderAll();
-      await persistSharedState();
-      showToast(`Pilihan "${chosen}" terkirim & tersimpan!`);
+    function escapeICSText(text = '') {
+      return String(text)
+        .replace(/\\/g, '\\\\')
+        .replace(/;/g, '\\;')
+        .replace(/,/g, '\\,')
+        .replace(/\r?\n/g, '\\n');
     }
 
-    async function finalizeVoting(courseId) {
-      const course = state.courses.find(c => c.id === courseId);
-      if (!course) return;
-
-      const validOpts = course.options.filter(o => !isSlotConflicting(o.slot, course.id));
-      const pool = validOpts.length > 0 ? validOpts : course.options;
-      const winner = pool.reduce((a, b) => (b.votes > a.votes ? b : a), pool[0]);
-
-      course.status = 'FINAL';
-      course.finalSlot = winner.slot;
-
-      state.notifications.unshift({
-        id: Date.now(),
-        title: `Jadwal Final: ${course.name}`,
-        body: `Slot terpilih: ${winner.slot} (${winner.votes} dari ${state.totalStudents} suara).`,
-        time: 'Baru saja',
-        tag: 'FINAL',
-        read: false,
-        courseId: course.id
-      });
-
-      state.history.unshift({
-        time: 'Baru saja',
-        text: `${course.name} final pada ${winner.slot}.`
-      });
-
-      switchTab('final');
-      await persistSharedState();
-      showToast(`Jadwal final ${course.name}: ${winner.slot}`);
-    }
-
-    async function toggleSetting(courseId, key) {
-      const course = state.courses.find(c => c.id === courseId);
-      if (!course) return;
-      course[key] = !course[key];
-      renderFinal();
-      await persistSharedState();
-      showToast(course[key] ? 'Pengingat diaktifkan.' : 'Pengingat dimatikan.');
-    }
-
-    async function markAllRead() {
-      state.notifications.forEach(n => n.read = true);
-      renderNotifications();
-      await persistSharedState();
-    }
-
-    function initDosenSelects() {
-      const selects = document.querySelectorAll('.slot-select');
-      const defaults = ['Jum 13.00 – 14.40', 'Sen 10.00 – 11.40', 'Sel 13.00 – 14.40'];
-      selects.forEach((sel, idx) => {
-        sel.innerHTML = ALL_POSSIBLE_SLOTS.map(s =>
-          `<option value="${s.id}" ${s.id === defaults[idx] ? 'selected' : ''}>${s.label}</option>`
-        ).join('');
-      });
-    }
-
-    function validateDosenForm() {
-      const courseName = document.getElementById('dosen-course').value;
-      const timing = document.getElementById('dosen-timing').value;
-      const urgentBox = document.getElementById('urgent-warning');
-      const valBox = document.getElementById('dosen-validation-box');
-
-      urgentBox.classList.toggle('hidden', timing !== 'mendesak');
-
-      const course = state.courses.find(c => c.name === courseName);
-      const chosenSlots = [
-        document.getElementById('slot-1').value,
-        document.getElementById('slot-2').value,
-        document.getElementById('slot-3').value
+    function generateICS(events = []) {
+      const lines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//JadwalPasti//ID',
+        'CALSCALE:GREGORIAN',
+        'METHOD:PUBLISH'
       ];
 
-      const conflicts = chosenSlots
-        .map(s => ({ slot: s, conflictWith: getConflictCourseName(s, course?.id) }))
-        .filter(item => item.conflictWith);
+      events.forEach((ev, idx) => {
+        const uid = `jadwalpasti-${Date.now()}-${idx}@jadwalpasti.local`;
+        lines.push(
+          'BEGIN:VEVENT',
+          `UID:${uid}`,
+          `DTSTAMP:${formatICSDate(new Date())}`,
+          `DTSTART:${formatICSDate(new Date(ev.start))}`,
+          `DTEND:${formatICSDate(new Date(ev.end))}`,
+          `SUMMARY:${escapeICSText(ev.title || 'Jadwal Kuliah')}`,
+          `LOCATION:${escapeICSText(ev.location || '')}`,
+          `DESCRIPTION:${escapeICSText(ev.description || '')}`,
+          'END:VEVENT'
+        );
+      });
 
-      let html = `<div class="font-bold text-slate-800 mb-1">Hasil Validasi Otomatis:</div><ul class="list-disc pl-4 space-y-1">`;
-      html += timing === 'mendesak'
-        ? `<li class="text-purple-700">Batas H-1: <strong>&lt; H-1</strong> → Ditandai <strong>MENDESAK</strong>.</li>`
-        : `<li class="text-emerald-700">Batas H-1: Memenuhi minimal H-1.</li>`;
-
-      if (conflicts.length > 0) {
-        conflicts.forEach(cf => {
-          html += `<li class="text-orange-700">Bentrok: <strong>${cf.slot}</strong> bentrok dengan <strong>${cf.conflictWith}</strong>.</li>`;
-        });
-      } else {
-        html += `<li class="text-emerald-700">Deteksi Bentrok: 0 bentrok.</li>`;
-      }
-      html += `</ul>`;
-      valBox.innerHTML = html;
+      lines.push('END:VCALENDAR');
+      return lines.join('\r\n');
     }
 
-    async function submitDosenChange(e) {
-      e.preventDefault();
-      const courseName = document.getElementById('dosen-course').value;
-      const timing = document.getElementById('dosen-timing').value;
-      const reason = document.getElementById('dosen-reason').value.trim();
-      const uniqueSlots = [...new Set([
-        document.getElementById('slot-1').value,
-        document.getElementById('slot-2').value,
-        document.getElementById('slot-3').value
-      ])];
-
-      if (uniqueSlots.length < 2) {
-        showToast('Pilih minimal 2 opsi slot berbeda.', 'warn');
+    function downloadFinalScheduleICS(events = []) {
+      if (!Array.isArray(events) || events.length === 0) {
+        alert('Data jadwal final belum tersedia untuk diunduh.');
         return;
       }
-
-      const course = state.courses.find(c => c.name === courseName);
-      course.status = 'PERUBAHAN';
-      course.urgent = timing === 'mendesak';
-      course.reason = reason;
-      course.finalSlot = null;
-      course.options = uniqueSlots.map(s => ({ slot: s, votes: 0 }));
-      delete state.userVotes[course.id];
-      delete state.pendingVotes[course.id];
-
-      state.notifications.unshift({
-        id: Date.now(),
-        title: `${course.urgent ? '[MENDESAK] ' : ''}Perubahan Jadwal: ${course.name}`,
-        body: `Alasan: "${reason}". Pilih slot pengganti dalam 24 jam.`,
-        time: 'Baru saja',
-        tag: course.urgent ? 'MENDESAK' : 'PERUBAHAN',
-        read: false,
-        courseId: course.id
-      });
-
-      state.history.unshift({
-        time: 'Baru saja',
-        text: `${course.name} mengajukan perubahan (${course.urgent ? '< H-1' : '≥ H-1'}).`
-      });
-
-      document.getElementById('dosen-reason').value = '';
-      switchRole('mahasiswa');
-      switchTab('voting');
-      await persistSharedState();
-      showToast(`Notifikasi ${course.name} dikirim ke mahasiswa!`);
+      const icsContent = generateICS(events);
+      const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'jadwalpasti-final.ics';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     }
 
-    initDosenSelects();
+    function getSingleCourseFinalEvent(course) {
+      if (!course || !course.finalSlot) return [];
+      const now = new Date();
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 8, 0, 0);
+      const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 10, 0, 0);
+
+      return [{
+        title: course.name || 'Jadwal Kuliah Final',
+        start,
+        end,
+        location: course.finalSlot,
+        description: `Jadwal pengganti resmi untuk ${course.name || 'mata kuliah'}: ${course.finalSlot}`
+      }];
+    }
+
+    function getAllFinalEvents() {
+      return state.courses
+        .filter(c => c.status === 'FINAL' && c.finalSlot)
+        .map((c, idx) => {
+          const now = new Date();
+          return {
+            title: c.name || 'Jadwal Kuliah Final',
+            start: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1 + idx, 8, 0, 0),
+            end: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1 + idx, 10, 0, 0),
+            location: c.finalSlot,
+            description: `Jadwal pengganti resmi untuk ${c.name || 'mata kuliah'}: ${c.finalSlot}`
+          };
+        });
+    }
+
+    populateSlotSelects();
     renderAll();
-    loadSharedState(false).then(() => subscribeRealtime());
-
-    function formatICSDate(dateObj) {
-  const pad = (n) => String(n).padStart(2, '0');
-  return (
-    dateObj.getFullYear().toString() +
-    pad(dateObj.getMonth() + 1) +
-    pad(dateObj.getDate()) +
-    'T' +
-    pad(dateObj.getHours()) +
-    pad(dateObj.getMinutes()) +
-    pad(dateObj.getSeconds())
-  );
-}
-
-function escapeICSText(text = '') {
-  return String(text)
-    .replace(/\\/g, '\\\\')
-    .replace(/;/g, '\\;')
-    .replace(/,/g, '\\,')
-    .replace(/\n/g, '\\n');
-}
-
-function generateICS(events) {
-  const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//JadwalPasti//Final Schedule//ID',
-    'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH'
-  ];
-
-  events.forEach((ev, idx) => {
-    const uid = `${Date.now()}-${idx}@jadwalpasti.local`;
-    lines.push(
-      'BEGIN:VEVENT',
-      `UID:${uid}`,
-      `DTSTAMP:${formatICSDate(new Date())}`,
-      `DTSTART:${formatICSDate(new Date(ev.start))}`,
-      `DTEND:${formatICSDate(new Date(ev.end))}`,
-      `SUMMARY:${escapeICSText(ev.title)}`,
-      `LOCATION:${escapeICSText(ev.location || '')}`,
-      `DESCRIPTION:${escapeICSText(ev.description || '')}`,
-      'END:VEVENT'
-    );
-  });
-
-  lines.push('END:VCALENDAR');
-  return lines.join('\r\n');
-}
-
-function downloadFinalScheduleICS(finalEvents) {
-  if (!Array.isArray(finalEvents) || finalEvents.length === 0) {
-    alert('Belum ada jadwal final untuk diunduh.');
-    return;
-  }
-
-  const icsData = generateICS(finalEvents);
-  const blob = new Blob([icsData], { type: 'text/calendar;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'jadwal-final-jadwalpasti.ics';
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+    loadSharedState(false);
+    subscribeRealtime();
   </script>
 </body>
 </html>
